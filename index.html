@@ -141,6 +141,7 @@
         <button class="seg-btn" data-mode="cryptic">Cryptic</button>
       </div>
       <button class="btn" id="vkToggle">⌨️ On-Screen Keys</button>
+      <button class="btn" id="logoutBtn" style="display:none;">🚪 Logout</button>
       <button class="admin-lock" id="adminLockBtn" title="Admin Panel">🔒</button>
     </div>
   </header>
@@ -281,7 +282,7 @@
 </div>
 
 <!-- REGISTRATION MODAL (COMPLETE 4 FIELDS) -->
-<div class="modal open" id="registerModal">
+<div class="modal" id="registerModal">
   <div class="modal-card" style="max-width:440px; text-align:left;">
     <h2 style="text-align:center; color:var(--accent-cyan);">📝 Player Registration</h2>
     <p style="text-align:center; color:var(--text-secondary); font-size:0.82rem; margin-bottom:14px;">
@@ -297,6 +298,30 @@
       <button class="btn primary" id="regSubmitBtn" style="width:100%; justify-content:center;">✅ Register & Start Playing</button>
     </div>
     <p id="regError" style="color:var(--accent-rose); font-size:0.78rem; margin-top:8px; text-align:center;"></p>
+    <p style="text-align:center; color:var(--text-secondary); font-size:0.78rem; margin-top:8px;">
+      Already registered? <a href="#" id="switchToLogin" style="color:var(--accent-cyan);">Login here</a>
+    </p>
+  </div>
+</div>
+
+<!-- LOGIN MODAL (NAME + EMAIL) -->
+<div class="modal" id="loginModal">
+  <div class="modal-card" style="max-width:420px; text-align:left;">
+    <h2 style="text-align:center; color:var(--accent-cyan);">🔑 Player Login</h2>
+    <p style="text-align:center; color:var(--text-secondary); font-size:0.82rem; margin-bottom:14px;">
+      Enter the Name and Email you registered with.
+    </p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <input id="loginName" placeholder="Full Name *" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+      <input id="loginEmail" placeholder="Email Address *" type="email" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+    </div>
+    <div style="display:flex; justify-content:center; margin-top:14px;">
+      <button class="btn primary" id="loginSubmitBtn" style="width:100%; justify-content:center;">🔓 Login</button>
+    </div>
+    <p id="loginError" style="color:var(--accent-rose); font-size:0.78rem; margin-top:8px; text-align:center;"></p>
+    <p style="text-align:center; color:var(--text-secondary); font-size:0.78rem; margin-top:8px;">
+      New player? <a href="#" id="switchToRegister" style="color:var(--accent-cyan);">Register here</a>
+    </p>
   </div>
 </div>
 
@@ -339,15 +364,28 @@
   const SHEET_TOKEN = 'LEXICON-2026-SECRET';
   const REG_KEY = 'lexRegisteredPlayer';
 
-  function isRegistered() {
-    try {
-      const p = JSON.parse(localStorage.getItem(REG_KEY) || 'null');
-      return !!(p && p.name && p.city && p.mobile && p.email);
-    } catch(e) { return false; }
-  }
   function getPlayer() {
     try { return JSON.parse(localStorage.getItem(REG_KEY) || 'null'); }
     catch(e) { return null; }
+  }
+  function isLoggedIn() {
+    const p = getPlayer();
+    return !!(p && p.name && p.city && p.email);
+  }
+  function setLoggedIn(player) {
+    localStorage.setItem(REG_KEY, JSON.stringify(player));
+    const bs = document.querySelector('.brand-text p');
+    if (bs) bs.textContent = `Playing as ${player.name} (${player.city})`;
+    const lb = document.getElementById('logoutBtn');
+    if (lb) lb.style.display = 'inline-flex';
+  }
+  function logout() {
+    localStorage.removeItem(REG_KEY);
+    const bs = document.querySelector('.brand-text p');
+    if (bs) bs.textContent = 'Verified Multi-Puzzle Quick & Cryptic Crossword Studio';
+    const lb = document.getElementById('logoutBtn');
+    if (lb) lb.style.display = 'none';
+    document.getElementById('loginModal').classList.add('open');
   }
   function sendRegistrationToSheet(player) {
     const url = localStorage.getItem('sheetUrl');
@@ -688,6 +726,18 @@
       };
       logs.push(rec);
       try { localStorage.setItem('lexLogs', JSON.stringify(logs)); } catch(e){}
+
+      // Auto-sync attempt to Google Sheet if URL is saved
+      const _url = localStorage.getItem('sheetUrl');
+      if (_url) {
+        fetch(_url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ type: 'attempt', token: SHEET_TOKEN, ...rec })
+        });
+      }
+
       renderLeaderboard();
       document.getElementById('winModal').classList.add('open');
     }
@@ -760,10 +810,12 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    // --- REGISTRATION GATE (4 fields) ---
     const regModal = document.getElementById('registerModal');
+    const loginModal = document.getElementById('loginModal');
     const regSubmitBtn = document.getElementById('regSubmitBtn');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
     const regError = document.getElementById('regError');
+    const loginError = document.getElementById('loginError');
 
     function validateReg(){
       const name=document.getElementById('regName').value.trim();
@@ -777,25 +829,76 @@
       return {ok:true, player:{name, city, mobile, email}};
     }
 
-    if (isRegistered()){
+    if (isLoggedIn()) {
+      setLoggedIn(getPlayer());
       regModal.classList.remove('open');
-      const pl=getPlayer();
-      const bs=document.querySelector('.brand-text p');
-      if (bs) bs.textContent=`Playing as ${pl.name} (${pl.city})`;
+      loginModal.classList.remove('open');
     } else {
       regModal.classList.add('open');
     }
 
+    // Logout button
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      logout();
+    });
+
+    // Switch between Register / Login modals
+    document.getElementById('switchToLogin').addEventListener('click', (e) => {
+      e.preventDefault();
+      regModal.classList.remove('open');
+      loginModal.classList.add('open');
+    });
+    document.getElementById('switchToRegister').addEventListener('click', (e) => {
+      e.preventDefault();
+      loginModal.classList.remove('open');
+      regModal.classList.add('open');
+    });
+
+    // Registration submit
     regSubmitBtn.addEventListener('click', () => {
       regError.textContent='';
       const v=validateReg();
       if (!v.ok){ regError.textContent=v.msg; return; }
-      localStorage.setItem(REG_KEY, JSON.stringify(v.player));
+      setLoggedIn(v.player);
       regModal.classList.remove('open');
       sendRegistrationToSheet(v.player);
-      const bs=document.querySelector('.brand-text p');
-      if (bs) bs.textContent=`Playing as ${v.player.name} (${v.player.city})`;
-      alert('✅ Registered! You can now play.');
+      alert('✅ Registered & logged in! You can now play.');
+    });
+
+    // Login submit (Name + Email)
+    loginSubmitBtn.addEventListener('click', () => {
+      loginError.textContent='';
+      const name=document.getElementById('loginName').value.trim();
+      const email=document.getElementById('loginEmail').value.trim();
+      if (!name || !email){ loginError.textContent='Enter both Name and Email.'; return; }
+
+      // Try online verification via Apps Script doGet
+      const url = localStorage.getItem('sheetUrl');
+      if (url) {
+        fetch(url + '?name=' + encodeURIComponent(name) + '&email=' + encodeURIComponent(email))
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.player) {
+              setLoggedIn(data.player);
+              loginModal.classList.remove('open');
+              alert('✅ Logged in!');
+            } else {
+              loginError.textContent = 'No matching registration found. Please register.';
+            }
+          })
+          .catch(() => {
+            loginError.textContent = 'Could not verify online. Check Sheet URL in Admin.';
+          });
+      } else {
+        // Offline fallback: if this browser has the registered player cached
+        const cached = getPlayer();
+        if (cached && cached.name.toLowerCase()===name.toLowerCase() && cached.email.toLowerCase()===email.toLowerCase()) {
+          setLoggedIn(cached);
+          loginModal.classList.remove('open');
+        } else {
+          loginError.textContent = 'Sheet URL not set — ask Admin or register fresh.';
+        }
+      }
     });
 
     buildVirtualKeyboard();
