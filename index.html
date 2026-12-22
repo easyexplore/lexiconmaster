@@ -325,7 +325,7 @@
 <div class="modal" id="adminLoginModal">
   <div class="modal-card" style="max-width:380px;">
     <h2>🔒 Admin Access</h2>
-    <p style="color:var(--text-secondary);font-size:0.82rem;margin:6px 0 12px;">Default: <code>LEXICON-ADMIN-2026</code></p>
+  <p style="color:var(--text-secondary); font-size:0.82rem; margin:6px 0 12px;">Enter Admin Passcode</p>
     <input id="adminPassInput" type="password" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;margin-bottom:10px;" />
     <div style="display:flex;gap:8px;justify-content:center;">
       <button class="btn primary" id="adminLoginBtn">Unlock</button>
@@ -843,8 +843,10 @@
     document.getElementById('winAgain').addEventListener('click',()=>loadPuzzle(activeIdx));
     document.getElementById('winClose').addEventListener('click',()=>document.getElementById('winModal').classList.remove('open'));
 
-    const adminPass=()=>localStorage.getItem('lexAdminPass')||'LEXICON-ADMIN-2026';
+        // Admin
+    const adminPass=()=>localStorage.getItem('lexAdminPass')||'Jayas@Lexicon#2026';
     const openAdminLogin=()=>{
+    
       if(sessionStorage.getItem('lexAdmin')==='1'){openAdminPanel();return;}
       document.getElementById('adminLoginModal').classList.add('open');
       document.getElementById('adminPassInput').value='';document.getElementById('adminPassInput').focus();
@@ -858,10 +860,8 @@
     const adminBtn = document.getElementById('adminLockBtn');
     const showAdminBtn = () => { adminBtn.style.display = 'inline-flex'; };
 
-    if (new URLSearchParams(location.search).get('admin') === '1') {
-      showAdminBtn();
-      openAdminLogin();
-    } else if (sessionStorage.getItem('lexAdmin') === '1') {
+       // Show admin button ONLY if admin already unlocked it in this session
+    if (sessionStorage.getItem('lexAdmin') === '1') {
       showAdminBtn();
     }
 
