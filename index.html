@@ -364,6 +364,33 @@
   function getSheetUrl() {
     return localStorage.getItem('sheetUrl') || DEFAULT_SHEET_URL;
   }
+  async function fetchSheetWinner() {
+  const url = getSheetUrl();
+  if (!url || url.includes('PASTE_YOUR_EXEC_URL_HERE')) return null;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data || !data.rows || data.rows.length < 2) return null;
+    const rows = data.rows.slice(1); // skip header
+    const y = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+    // Columns: 0 Timestamp, 1 Name, 2 City, 3 Date, 4 PuzzleID, 5 PuzzleName,
+    // 6 TimeSec, 7 Hints, 8 Dict, 9 Revealed, 10 Solved, 11 TotalWords, 12 Score, 13 Completed
+    const matches = rows.filter(r =>
+      String(r[3]).slice(0,10) === y &&
+      String(r[13]).toUpperCase() === 'TRUE'
+    ).sort((a,b) =>
+      (Number(b[12]) - Number(a[12])) ||
+      (Number(a[6]) - Number(b[6])) ||
+      (Number(a[7]) - Number(b[7]))
+    );
+    if (!matches.length) return null;
+    const w = matches[0];
+    return { name:w[1], city:w[2], score:Number(w[12]), timeSec:Number(w[6]), hints:Number(w[7]) };
+  } catch (err) {
+    console.warn('fetchSheetWinner error:', err);
+    return null;
+  }
+}
 
   const REG_KEY = 'lexRegisteredPlayer';
   function getPlayer() { try { return JSON.parse(localStorage.getItem(REG_KEY) || 'null'); } catch(e) { return null; } }
@@ -768,22 +795,62 @@
       grid.appendChild(d);
     });
   }
-  function renderLeaderboard(){
-    const yKey=new Date(Date.now()-86400000).toISOString().slice(0,10);
-    const yRecs=logs.filter(r=>r.date===yKey).sort((a,b)=>b.score-a.score);
-    const wb=document.getElementById('winnerBanner');
-    if(wb){
-      if(yRecs.length){const w=yRecs[0];wb.innerHTML=`👑 <strong>Yesterday's Winner (${yKey}):</strong> ${w.name} · ${w.timeSec}s · Score ${w.score}`;}
-      else wb.innerHTML=`👑 Yesterday's winner (${yKey}) will appear once attempts are synced.`;
-    }
-    const tb=document.getElementById('lbBody');if(!tb)return;
-    tb.innerHTML='';
-    [...logs].sort((a,b)=>b.score-a.score).slice(0,20).forEach((r,i)=>{
-      const tr=document.createElement('tr');
-      tr.innerHTML=`<td>#${i+1}</td><td>${r.name}</td><td>${r.date}</td><td>${r.timeSec}s</td><td>${r.hints}</td><td>${r.score}</td><td>${r.completed?'Solved':'Attempted'}</td>`;
-      tb.appendChild(tr);
-    });
+async function fetchSheetWinner() {
+  const url = getSheetUrl();
+  if (!url || url.includes('PASTE_YOUR_EXEC_URL_HERE')) return null;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data || !data.rows || data.rows.length < 2) return null;
+    const rows = data.rows.slice(1);
+    const y = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+    const matches = rows.filter(r =>
+      String(r[3]).slice(0,10) === y &&
+      String(r[13]).toUpperCase() === 'TRUE'
+    ).sort((a,b) =>
+      (Number(b[12]) - Number(a[12])) ||
+      (Number(a[6]) - Number(b[6])) ||
+      (Number(a[7]) - Number(b[7]))
+    );
+    if (!matches.length) return null;
+    const w = matches[0];
+    return {
+      name: w[1], city: w[2], score: Number(w[12]),
+      timeSec: Number(w[6]), hints: Number(w[7])
+    };
+  } catch (err) {
+    console.warn('fetchSheetWinner error:', err);
+    return null;
   }
+}
+
+async function renderLeaderboard() {
+  const yKey = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+  const wb = document.getElementById('winnerBanner');
+  if (wb) wb.innerHTML = `⏳ Loading yesterday’s winner (${yKey})...`;
+
+  const remote = await fetchSheetWinner();
+  if (remote) {
+    wb.innerHTML = `👑 <strong>Yesterday's Winner (${yKey}):</strong> ${remote.name} (${remote.city}) · ${remote.timeSec}s · Score ${remote.score}`;
+  } else {
+    const local = logs.filter(r => r.date === yKey).sort((a,b) => b.score - a.score);
+    if (local.length) {
+      const w = local[0];
+      wb.innerHTML = `👑 <strong>Yesterday's Winner (${yKey}):</strong> ${w.name} · ${w.timeSec}s · Score ${w.score}`;
+    } else {
+      wb.innerHTML = `👑 No winner recorded yet for ${yKey}.`;
+    }
+  }
+
+  const tb = document.getElementById('lbBody');
+  if (!tb) return;
+  tb.innerHTML = '';
+  [...logs].sort((a,b) => b.score - a.score).slice(0,20).forEach((r,i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>#${i+1}</td><td>${r.name}</td><td>${r.date}</td><td>${r.timeSec}s</td><td>${r.hints}</td><td>${r.score}</td><td>${r.completed?'Solved':'Attempted'}</td>`;
+    tb.appendChild(tr);
+  });
+}
   function switchTab(id){
     document.querySelectorAll('.nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
     document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${id}`));
