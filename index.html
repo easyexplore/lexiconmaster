@@ -854,12 +854,44 @@
       document.getElementById('adminPanelModal').classList.add('open');
       if(localStorage.getItem('sheetUrl'))document.getElementById('sheetUrl').value=localStorage.getItem('sheetUrl');
     };
-    document.getElementById('adminLockBtn').addEventListener('click',openAdminLogin);
-    if(new URLSearchParams(location.search).get('admin')==='1')openAdminLogin();
-    document.getElementById('adminLoginCancel').addEventListener('click',()=>document.getElementById('adminLoginModal').classList.remove('open'));
-    document.getElementById('adminLoginBtn').addEventListener('click',()=>{
-      if(document.getElementById('adminPassInput').value===adminPass()){sessionStorage.setItem('lexAdmin','1');openAdminPanel();}
-      else alert('❌ Incorrect passcode.');
+        // Admin button hidden by default; visible only on ?admin=1, triple-click brand, or active admin session
+    const adminBtn = document.getElementById('adminLockBtn');
+    const showAdminBtn = () => { adminBtn.style.display = 'inline-flex'; };
+
+    if (new URLSearchParams(location.search).get('admin') === '1') {
+      showAdminBtn();
+      openAdminLogin();
+    } else if (sessionStorage.getItem('lexAdmin') === '1') {
+      showAdminBtn();
+    }
+
+    // Secret triple-click on the brand mark also reveals the admin lock
+    let brandClicks = 0, brandTimer = null;
+    const brandMarkEl = document.querySelector('.brand-mark');
+    if (brandMarkEl) {
+      brandMarkEl.addEventListener('click', () => {
+        brandClicks++;
+        clearTimeout(brandTimer);
+        if (brandClicks >= 3) {
+          showAdminBtn();
+          brandClicks = 0;
+        } else {
+          brandTimer = setTimeout(() => { brandClicks = 0; }, 600);
+        }
+      });
+    }
+
+    adminBtn.addEventListener('click', openAdminLogin);
+
+    document.getElementById('adminLoginCancel').addEventListener('click', () => document.getElementById('adminLoginModal').classList.remove('open'));
+    document.getElementById('adminLoginBtn').addEventListener('click', () => {
+      if (document.getElementById('adminPassInput').value === adminPass()) {
+        sessionStorage.setItem('lexAdmin','1');
+        showAdminBtn();
+        openAdminPanel();
+      } else {
+        alert('❌ Incorrect passcode.');
+      }
     });
     document.getElementById('saveUrl').addEventListener('click',()=>{localStorage.setItem('sheetUrl',document.getElementById('sheetUrl').value.trim());alert('✅ Saved.');});
     document.getElementById('syncLastBtn').addEventListener('click',()=>{
