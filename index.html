@@ -518,7 +518,7 @@
     <div style="margin:12px 0;">
       <h3 style="font-size:0.88rem; color:var(--accent-cyan);">Google Apps Script URL</h3>
       <div class="dict-bar">
-        <input id="sheetUrl" placeholder="Paste Web App URL..." />
+        <input id="sheetUrl" placeholder="Paste /exec Web App URL..." />
         <button class="btn primary" id="saveUrl">Save</button>
       </div>
     </div>
@@ -528,19 +528,27 @@
       <button class="btn" id="adminCsvBtn">⬇️ CSV</button>
     </div>
     <div style="margin:12px 0;">
-      <h3 style="font-size:0.88rem; color:var(--accent-cyan);">Apps Script Code</h3>
-      <pre id="appsScriptCode">function doPost(e) {
+      <h3 style="font-size:0.88rem; color:var(--accent-cyan);">Apps Script Code (SECRET must match SHEET_TOKEN)</h3>
+      <pre id="appsScriptCode">const SECRET = 'LEXICON-2026-SECRET';
+
+function doPost(e) {
+  if (!e || !e.postData) return json({ok:false, error:'no payload'});
   const data = JSON.parse(e.postData.contents);
+  if (data.token !== SECRET) return json({ok:false, error:'unauthorized'});
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (data.type === 'register') {
-    ss.getSheetByName('Registrations').appendRow([new Date(), data.name, data.city]);
+    ss.getSheetByName('Registrations').appendRow([new Date(), data.name||'', data.city||'', data.email||'', data.phone||'']);
   } else {
     ss.getSheetByName('Attempts').appendRow([
-      new Date(), data.name, data.city, data.date, data.puzzleId,
-      data.timeSec, data.hints, data.dict, data.revealed, data.solved, data.score, data.completed
+      new Date(), data.name||'Anonymous', data.city||'', data.date||'', data.puzzleId||'',
+      data.puzzleName||'', data.timeSec||0, data.hints||0, data.dict||0,
+      data.revealed||0, data.solved||0, data.totalWords||0, data.score||0, data.completed===true
     ]);
   }
-  return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(ContentService.MimeType.JSON);
+  return json({ok:true});
+}
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }</pre>
     </div>
     <div style="text-align:center; margin-top:10px;">
@@ -551,8 +559,10 @@
 
 <script>
   // =========================================================================
-  // 1. EXACT WORKING PUZZLE BANK FROM YOUR FILE (PRE-VERIFIED MATRICES)
+  // 1. PRE-VERIFIED PUZZLES (FROM WORKING FILE — GUARANTEED GRID RENDER)
   // =========================================================================
+  const SHEET_TOKEN = 'LEXICON-2026-SECRET';
+
   const VERIFIED_PUZZLES = [
     {
       id: 'p1', name: '1 · Starter', badge: '5×5 · 5 Words',
@@ -622,7 +632,7 @@
   ];
 
   // =========================================================================
-  // 2. EXACT WORKING PARSER (UNCHANGED FROM YOUR UPLOADED FILE)
+  // 2. STATE & PARSER (IDENTICAL TO WORKING FILE)
   // =========================================================================
   let activeIdx = 0;
   let PUZZLE = null;
@@ -641,12 +651,10 @@
   let solvedPuzzles = new Set();
   let cellNumbers = [];
 
-  // Daily rotation state
   let solvedDays = {};
   try { solvedDays = JSON.parse(localStorage.getItem('solvedDays') || '{}'); } catch(e) { solvedDays = {}; }
   let logs = [];
   try { logs = JSON.parse(localStorage.getItem('lexLogs') || '[]'); } catch(e) { logs = []; }
-  let dateOff = 0;
 
   function getCells(word) {
     const out = [];
@@ -717,7 +725,7 @@
   }
 
   // =========================================================================
-  // 3. RENDERING (IDENTICAL TO WORKING FILE)
+  // 3. RENDERING
   // =========================================================================
   function renderPuzzleStrip() {
     const strip = document.getElementById('puzzleStrip');
@@ -828,7 +836,7 @@
   }
 
   // =========================================================================
-  // 4. INTERACTION (IDENTICAL TO WORKING FILE)
+  // 4. INTERACTION
   // =========================================================================
   function clickCell(r, c) {
     if (PUZZLE.grid[r][c] !== 2) return;
@@ -1087,14 +1095,21 @@
       document.getElementById('winRank').textContent = rankFromScore(score);
       document.getElementById('winSubtitle').textContent = `${PUZZLE.name} (${PUZZLE.badge}) completed!`;
 
-      // log attempt
+      // Full 14-column compatible record
       const rec = {
         name: (document.getElementById('pName')?.value || 'Anonymous'),
         city: (document.getElementById('pCity')?.value || ''),
         date: new Date().toISOString().slice(0,10),
         puzzleId: PUZZLE.id,
-        timeSec: seconds, hints: hintsUsed, dict: dictLookups,
-        score: score, completed: true
+        puzzleName: PUZZLE.name,
+        timeSec: seconds,
+        hints: hintsUsed,
+        dict: dictLookups,
+        revealed: Object.keys(hintMap).length,
+        solved: solved,
+        totalWords: PUZZLE.words.length,
+        score: score,
+        completed: true
       };
       logs.push(rec);
       try { localStorage.setItem('lexLogs', JSON.stringify(logs)); } catch(e) {}
@@ -1104,7 +1119,7 @@
   }
 
   // =========================================================================
-  // 6. OFFLINE DICTIONARY (IDENTICAL)
+  // 6. OFFLINE DICTIONARY
   // =========================================================================
   const DICT_DB = [
     { word:'SPACE', pos:'noun', def:'A continuous area or expanse which is free or unoccupied.', syns:['room','area','expanse'], tip:'Anagram of PACES.' },
@@ -1161,7 +1176,7 @@
   }
 
   // =========================================================================
-  // 7. LEADERBOARD & ADMIN
+  // 7. LEADERBOARD
   // =========================================================================
   function renderLeaderboard() {
     const yKey = new Date(Date.now() - 86400000).toISOString().slice(0,10);
@@ -1186,7 +1201,7 @@
   }
 
   // =========================================================================
-  // 8. TABS & INIT (IDENTICAL BOOT ORDER TO WORKING FILE)
+  // 8. TABS & INIT
   // =========================================================================
   function switchTab(id) {
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
@@ -1205,6 +1220,7 @@
     buildVirtualKeyboard();
     loadPuzzle(0);
     renderDict('');
+    renderLeaderboard();
 
     document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     document.querySelectorAll('#clueModeToggle .seg-btn').forEach(b => {
@@ -1245,7 +1261,7 @@
     document.getElementById('winAgain').addEventListener('click', () => loadPuzzle(activeIdx));
     document.getElementById('winClose').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
 
-    // Admin lock
+    // Admin
     const adminPass = () => localStorage.getItem('lexAdminPass') || 'LEXICON-ADMIN-2026';
     const openAdminLogin = () => {
       if (sessionStorage.getItem('lexAdmin') === '1') { openAdminPanel(); return; }
@@ -1273,30 +1289,46 @@
       localStorage.setItem('sheetUrl', document.getElementById('sheetUrl').value.trim());
       alert('✅ Saved.');
     });
+
+    // FIXED: token included in POST body
     document.getElementById('syncLastBtn').addEventListener('click', () => {
       const url = localStorage.getItem('sheetUrl');
       if (!url) return alert('Save URL first.');
-      const last = logs[logs.length - 1]; if (!last) return alert('No attempt.');
-      fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({ type:'attempt', ...last }) });
+      const last = logs[logs.length - 1];
+      if (!last) return alert('No attempt yet. Solve a puzzle first!');
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ type: 'attempt', token: SHEET_TOKEN, ...last })
+      });
       alert('☁️ Synced.');
     });
+
     document.getElementById('syncAllBtn').addEventListener('click', () => {
       const url = localStorage.getItem('sheetUrl');
       if (!url) return alert('Save URL first.');
+      if (!logs.length) return alert('No local attempts to sync yet.');
       for (const rec of logs) {
-        fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({ type:'attempt', ...rec }) });
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ type: 'attempt', token: SHEET_TOKEN, ...rec })
+        });
       }
-      alert('☁️ Synced all.');
+      alert('☁️ Synced ' + logs.length + ' attempt(s).');
     });
+
     document.getElementById('adminCsvBtn').addEventListener('click', () => {
-      const rows = [['Name','City','Date','PuzzleID','TimeSec','Hints','Dict','Score','Completed'],
-        ...logs.map(r => [r.name, r.city, r.date, r.puzzleId, r.timeSec, r.hints, r.dict, r.score, r.completed])];
+      const rows = [['Name','City','Date','PuzzleID','PuzzleName','TimeSec','Hints','Dict','Revealed','Solved','TotalWords','Score','Completed'],
+        ...logs.map(r => [r.name,r.city,r.date,r.puzzleId,r.puzzleName,r.timeSec,r.hints,r.dict,r.revealed,r.solved,r.totalWords,r.score,r.completed])];
       const blob = new Blob([rows.map(x => x.join(',')).join('\n')], { type:'text/csv' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lexicon_attempts_admin.csv'; a.click();
     });
     document.getElementById('csvBtn').addEventListener('click', () => {
-      const rows = [['Name','City','Date','PuzzleID','TimeSec','Hints','Dict','Score','Completed'],
-        ...logs.map(r => [r.name, r.city, r.date, r.puzzleId, r.timeSec, r.hints, r.dict, r.score, r.completed])];
+      const rows = [['Name','City','Date','PuzzleID','PuzzleName','TimeSec','Hints','Dict','Revealed','Solved','TotalWords','Score','Completed'],
+        ...logs.map(r => [r.name,r.city,r.date,r.puzzleId,r.puzzleName,r.timeSec,r.hints,r.dict,r.revealed,r.solved,r.totalWords,r.score,r.completed])];
       const blob = new Blob([rows.map(x => x.join(',')).join('\n')], { type:'text/csv' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lexicon_attempts.csv'; a.click();
     });
