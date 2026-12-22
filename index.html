@@ -285,4 +285,594 @@
   <div class="modal-card" style="max-width:440px; text-align:left;">
     <h2 style="text-align:center; color:var(--accent-cyan);">📝 Player Registration</h2>
     <p style="text-align:center; color:var(--text-secondary); font-size:0.82rem; margin-bottom:14px;">
-      Register once (
+      Register once (Name, City, Mobile, Email) to unlock the championship.
+    </p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <input id="regName" placeholder="Full Name *" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+      <input id="regCity" placeholder="City *" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+      <input id="regMobile" placeholder="Mobile Number (10 digits) *" type="tel" maxlength="10" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+      <input id="regEmail" placeholder="Email Address *" type="email" style="padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;" />
+    </div>
+    <div style="display:flex; justify-content:center; margin-top:14px;">
+      <button class="btn primary" id="regSubmitBtn" style="width:100%; justify-content:center;">✅ Register & Start Playing</button>
+    </div>
+    <p id="regError" style="color:var(--accent-rose); font-size:0.78rem; margin-top:8px; text-align:center;"></p>
+  </div>
+</div>
+
+<!-- ADMIN LOGIN MODAL -->
+<div class="modal" id="adminLoginModal">
+  <div class="modal-card" style="max-width:380px;">
+    <h2>🔒 Admin Access</h2>
+    <p style="color:var(--text-secondary); font-size:0.82rem; margin:6px 0 12px;">Default: <code>LEXICON-ADMIN-2026</code></p>
+    <input id="adminPassInput" type="password" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:#0e1522;color:#fff;margin-bottom:10px;" />
+    <div style="display:flex; gap:8px; justify-content:center;">
+      <button class="btn primary" id="adminLoginBtn">Unlock</button>
+      <button class="btn" id="adminLoginCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN PANEL MODAL -->
+<div class="modal" id="adminPanelModal">
+  <div class="modal-card" style="text-align:left; max-width:520px;">
+    <h2 style="text-align:center;">⚙️ Admin Panel</h2>
+    <div style="margin:12px 0;">
+      <h3 style="font-size:0.88rem; color:var(--accent-cyan);">Google Apps Script URL</h3>
+      <div class="dict-bar">
+        <input id="sheetUrl" placeholder="Paste /exec Web App URL..." />
+        <button class="btn primary" id="saveUrl">Save</button>
+      </div>
+    </div>
+    <div style="margin:12px 0; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn primary" id="syncLastBtn">☁️ Sync Last</button>
+      <button class="btn" id="syncAllBtn">☁️ Sync All</button>
+      <button class="btn" id="adminCsvBtn">⬇️ CSV</button>
+    </div>
+    <div style="text-align:center; margin-top:10px;">
+      <button class="btn primary" id="closeAdminPanel">Close Admin Panel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SHEET_TOKEN = 'LEXICON-2026-SECRET';
+  const REG_KEY = 'lexRegisteredPlayer';
+
+  function isRegistered() {
+    try {
+      const p = JSON.parse(localStorage.getItem(REG_KEY) || 'null');
+      return !!(p && p.name && p.city && p.mobile && p.email);
+    } catch(e) { return false; }
+  }
+  function getPlayer() {
+    try { return JSON.parse(localStorage.getItem(REG_KEY) || 'null'); }
+    catch(e) { return null; }
+  }
+  function sendRegistrationToSheet(player) {
+    const url = localStorage.getItem('sheetUrl');
+    if (!url) { console.warn('Sheet URL not set — registration saved locally only.'); return; }
+    fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        type: 'register',
+        token: SHEET_TOKEN,
+        name: player.name,
+        city: player.city,
+        mobile: player.mobile,
+        email: player.email
+      })
+    });
+  }
+
+  const VERIFIED_PUZZLES = [
+    { id:'p1', name:'1 · Starter', badge:'5×5 · 5 Words',
+      matrix:['SPACE','O#N##','LOGIC','I#E##','DARED'],
+      words:[
+        {id:'1A',num:1,dir:'across',row:0,col:0,ans:'SPACE',quick:'Room or outer area (5)',cryptic:'Paces broken in room (5)'},
+        {id:'4A',num:4,dir:'across',row:2,col:0,ans:'LOGIC',quick:'Reasoning method (5)',cryptic:'I clog broken by reason (5)'},
+        {id:'5A',num:5,dir:'across',row:4,col:0,ans:'DARED',quick:'Had the courage to (5)',cryptic:'Read + D = ventured (5)'},
+        {id:'1D',num:1,dir:'down',row:0,col:0,ans:'SOLID',quick:'Firm and hard (5)',cryptic:'Not liquid or gas (5)'},
+        {id:'2D',num:2,dir:'down',row:0,col:2,ans:'ANGER',quick:'Feeling of rage (5)',cryptic:'Range broken in fury (5)'}
+      ]
+    },
+    { id:'p2', name:'2 · Quick Mix', badge:'7×7 · 6 Words',
+      matrix:['MASTER#','A######','NOTION#','###C###','REVEAL#','#######','SOLVER#'],
+      words:[
+        {id:'1A',num:1,dir:'across',row:0,col:0,ans:'MASTER',quick:'Expert or highly skilled person (6)',cryptic:'Stream broken to become expert (6)'},
+        {id:'3A',num:3,dir:'across',row:2,col:0,ans:'NOTION',quick:'Idea or belief (6)',cryptic:'No action? Idea (6)'},
+        {id:'5A',num:5,dir:'across',row:4,col:0,ans:'REVEAL',quick:'Show a hidden letter (6)',cryptic:'Always inside real return to show (6)'},
+        {id:'6A',num:6,dir:'across',row:6,col:0,ans:'SOLVER',quick:'Person who cracks puzzles (6)',cryptic:'Loves + R = puzzle enthusiast (6)'},
+        {id:'1D',num:1,dir:'down',row:0,col:0,ans:'MAN',quick:'Adult male fellow (3)',cryptic:'Isle? No, fellow (3)'},
+        {id:'2D',num:2,dir:'down',row:2,col:3,ans:'ICE',quick:'Frozen water (3)',cryptic:'Cold cubes (3)'}
+      ]
+    },
+    { id:'p3', name:'3 · Cryptic Mix', badge:'9×9 · 7 Words',
+      matrix:['CROSSWORD','A####R###','BRIDGE###','L####S###','EXPERT###','#########','SOLVE####','#########','REVEAL###'],
+      words:[
+        {id:'1A',num:1,dir:'across',row:0,col:0,ans:'CROSSWORD',quick:'A grid word puzzle (9)',cryptic:'Angry remark + term = puzzle (9)'},
+        {id:'3A',num:3,dir:'across',row:2,col:0,ans:'BRIDGE',quick:'Structure spanning a river (6)',cryptic:'Card game or span (6)'},
+        {id:'4A',num:4,dir:'across',row:4,col:0,ans:'EXPERT',quick:'Highly skilled person (6)',cryptic:'Pretext broken for master (6)'},
+        {id:'5A',num:5,dir:'across',row:6,col:0,ans:'SOLVE',quick:'Find the answer (5)',cryptic:'Loves mixed up to crack (5)'},
+        {id:'6A',num:6,dir:'across',row:8,col:0,ans:'REVEAL',quick:'Show a hidden letter (6)',cryptic:'Always inside real return to show (6)'},
+        {id:'1D',num:1,dir:'down',row:0,col:0,ans:'CABLE',quick:'Wire or rope (5)',cryptic:'C + able = wire (5)'},
+        {id:'2D',num:2,dir:'down',row:0,col:5,ans:'WREST',quick:'Pull away by force (5)',cryptic:'W + rest = twist away (5)'}
+      ]
+    },
+    { id:'p4', name:'4 · Expert', badge:'9×9 · 8 Words',
+      matrix:['EDUCATION','V#N#E####','ACTORS###','D#I#I####','ELEVEN###','#########','SOLVE####','#########','REVEAL###'],
+      words:[
+        {id:'1A',num:1,dir:'across',row:0,col:0,ans:'EDUCATION',quick:'Process of gaining knowledge (9)',cryptic:'Auctioned strangely for learning (9)'},
+        {id:'3A',num:3,dir:'across',row:2,col:0,ans:'ACTORS',quick:'Performers in a play (6)',cryptic:'Cast in a drama (6)'},
+        {id:'4A',num:4,dir:'across',row:4,col:0,ans:'ELEVEN',quick:'Number after ten (6)',cryptic:'Level five? Rearrange to get 11 (6)'},
+        {id:'5A',num:5,dir:'across',row:6,col:0,ans:'SOLVE',quick:'Find the answer to a puzzle (5)',cryptic:'Loves mixed up to crack (5)'},
+        {id:'6A',num:6,dir:'across',row:8,col:0,ans:'REVEAL',quick:'Show a hidden letter (6)',cryptic:'Always inside real return to show (6)'},
+        {id:'1D',num:1,dir:'down',row:0,col:0,ans:'EVADE',quick:'Escape or avoid cleverly (5)',cryptic:'Dodge five in East (5)'},
+        {id:'2D',num:2,dir:'down',row:0,col:2,ans:'UNTIE',quick:'Loosen a knot (5)',cryptic:'Unit broken? Ease the knot (5)'},
+        {id:'3D',num:3,dir:'down',row:0,col:4,ans:'AERIE',quick:'High nest of an eagle (5)',cryptic:'Airy perch for a bird of prey (5)'}
+      ]
+    },
+    { id:'p5', name:'5 · Grandmaster', badge:'11×11 · 9 Words',
+      matrix:['EDUCATION##','V#N#E######','ACTORS#####','D#I#I######','ELEVEN#####','###########','SOLVE######','###########','REVEAL#####','###########','CROSSWORD##'],
+      words:[
+        {id:'1A',num:1,dir:'across',row:0,col:0,ans:'EDUCATION',quick:'Process of gaining knowledge (9)',cryptic:'Auctioned strangely for learning (9)'},
+        {id:'5A',num:5,dir:'across',row:2,col:0,ans:'ACTORS',quick:'Performers in a play or film (6)',cryptic:'Cast in a drama (6)'},
+        {id:'6A',num:6,dir:'across',row:4,col:0,ans:'ELEVEN',quick:'Number after ten (6)',cryptic:'Level five? Rearrange to get 11 (6)'},
+        {id:'7A',num:7,dir:'across',row:6,col:0,ans:'SOLVE',quick:'Find the answer to a puzzle (5)',cryptic:'Loves mixed up to crack (5)'},
+        {id:'8A',num:8,dir:'across',row:8,col:0,ans:'REVEAL',quick:'Show a hidden letter (6)',cryptic:'Always inside real return to show (6)'},
+        {id:'9A',num:9,dir:'across',row:10,col:0,ans:'CROSSWORD',quick:'A grid word puzzle (9)',cryptic:'Angry remark + term = puzzle (9)'},
+        {id:'1D',num:1,dir:'down',row:0,col:0,ans:'EVADE',quick:'Escape or avoid cleverly (5)',cryptic:'Dodge five in East (5)'},
+        {id:'2D',num:2,dir:'down',row:0,col:2,ans:'UNTIE',quick:'Loosen a knot (5)',cryptic:'Unit broken? Ease the knot (5)'},
+        {id:'3D',num:3,dir:'down',row:0,col:4,ans:'AERIE',quick:'High nest of an eagle (5)',cryptic:'Airy perch for a bird of prey (5)'}
+      ]
+    }
+  ];
+
+  let activeIdx = 0, PUZZLE = null, userGrid = [], hintMap = {}, cursor = {row:0,col:0};
+  let activeWordId = '', activeDir = 'across', hintsUsed = 0, dictLookups = 0, seconds = 0;
+  let timerId = null, running = false, won = false, clueMode = 'both';
+  let solvedPuzzles = new Set(), cellNumbers = [];
+  let solvedDays = {};
+  try { solvedDays = JSON.parse(localStorage.getItem('solvedDays') || '{}'); } catch(e) { solvedDays = {}; }
+  let logs = [];
+  try { logs = JSON.parse(localStorage.getItem('lexLogs') || '[]'); } catch(e) { logs = []; }
+
+  function getCells(word) {
+    const out = [];
+    for (let i = 0; i < word.ans.length; i++)
+      out.push(word.dir === 'across' ? {row:word.row, col:word.col+i} : {row:word.row+i, col:word.col});
+    return out;
+  }
+  function cellInWord(r,c,word){ return getCells(word).some(x => x.row===r && x.col===c); }
+  function expectedLetter(r,c){
+    for (const w of PUZZLE.words){
+      const cells = getCells(w);
+      const idx = cells.findIndex(x => x.row===r && x.col===c);
+      if (idx !== -1) return w.ans[idx];
+    }
+    return null;
+  }
+  function buildPuzzleFromMatrix(data) {
+    const N = data.matrix.length;
+    const grid = Array(N).fill().map(() => Array(N).fill(1));
+    for (let r=0; r<N; r++) for (let c=0; c<N; c++) if (data.matrix[r][c] !== '#') grid[r][c] = 2;
+    const words = data.words.map(w => ({...w, len: w.ans.length}));
+    const nums = Array(N).fill().map(() => Array(N).fill(0));
+    let num = 1;
+    for (let r=0; r<N; r++) for (let c=0; c<N; c++) {
+      if (grid[r][c] === 2) {
+        const aStart = (c===0 || grid[r][c-1]===1) && (c+1<N && grid[r][c+1]===2);
+        const dStart = (r===0 || grid[r-1][c]===1) && (r+1<N && grid[r+1][c]===2);
+        if (aStart || dStart) nums[r][c] = num++;
+      }
+    }
+    words.forEach(w => { w.num = nums[w.row][w.col] || w.num; });
+    return {...data, size:N, grid, words, cellNumbers:nums};
+  }
+  function loadPuzzle(idx) {
+    activeIdx = idx;
+    PUZZLE = buildPuzzleFromMatrix(VERIFIED_PUZZLES[idx]);
+    const N = PUZZLE.size;
+    cellNumbers = PUZZLE.cellNumbers;
+    userGrid = Array(N).fill().map(() => Array(N).fill(''));
+    hintMap = {}; cursor = {row:0,col:0};
+    activeWordId = PUZZLE.words[0].id; activeDir = PUZZLE.words[0].dir;
+    hintsUsed = 0; dictLookups = 0; seconds = 0; running = false; won = false;
+    if (timerId) clearInterval(timerId);
+    document.getElementById('winModal').classList.remove('open');
+    renderPuzzleStrip(); renderAll(); focusCatcher();
+  }
+  function renderPuzzleStrip() {
+    const strip = document.getElementById('puzzleStrip'); strip.innerHTML = '';
+    VERIFIED_PUZZLES.forEach((p, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'puzzle-pill' + (idx===activeIdx?' active':'') + (solvedPuzzles.has(p.id)?' solved':'');
+      btn.innerHTML = `<span>${p.name}</span><span style="opacity:0.75">${p.badge}</span>`;
+      btn.addEventListener('click', () => loadPuzzle(idx));
+      strip.appendChild(btn);
+    });
+  }
+  function renderBoard() {
+    const board = document.getElementById('board');
+    const N = PUZZLE.size;
+    board.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+    board.innerHTML = '';
+    const activeWord = PUZZLE.words.find(w => w.id === activeWordId);
+    for (let r=0; r<N; r++) for (let c=0; c<N; c++) {
+      const el = document.createElement('div'); el.className = 'cell';
+      if (PUZZLE.grid[r][c] === 1) el.classList.add('blocked');
+      else {
+        if (cellNumbers[r][c] > 0) {
+          const num = document.createElement('span'); num.className='cell-num'; num.textContent=cellNumbers[r][c]; el.appendChild(num);
+        }
+        const letter = document.createElement('span'); letter.className='cell-letter'; const val = userGrid[r][c] || ''; letter.textContent = val; el.appendChild(letter);
+        if (activeWord && cellInWord(r,c,activeWord)) el.classList.add('active-word');
+        if (cursor.row===r && cursor.col===c) el.classList.add('cursor');
+        if (val) {
+          const exp = expectedLetter(r,c), key = `${r},${c}`;
+          if (hintMap[key]) letter.classList.add('val-hint');
+          else if (exp && val===exp) letter.classList.add('val-correct');
+          else letter.classList.add('val-wrong');
+        }
+        el.addEventListener('click', () => clickCell(r,c));
+      }
+      board.appendChild(el);
+    }
+  }
+  function isWordSolved(w){ return getCells(w).every((c,i) => userGrid[c.row][c.col]===w.ans[i]); }
+  function renderClues() {
+    const acrossEl = document.getElementById('acrossList'), downEl = document.getElementById('downList');
+    acrossEl.innerHTML = ''; downEl.innerHTML = '';
+    for (const w of PUZZLE.words) {
+      const solved = isWordSolved(w);
+      const item = document.createElement('div');
+      item.className = 'clue-item' + (w.id===activeWordId?' active':'') + (solved?' solved':'');
+      item.innerHTML = `<div class="clue-top"><span class="clue-id">${w.num} ${w.dir==='across'?'Across':'Down'}</span><span class="clue-len">${w.len} letters ${solved?'✓':''}</span></div>
+        ${(clueMode==='both'||clueMode==='quick')?`<div class="clue-quick">${w.quick}</div>`:''}
+        ${(clueMode==='both'||clueMode==='cryptic')?`<div class="clue-cryptic">Cryptic: ${w.cryptic}</div>`:''}
+        <div class="clue-btn-row"><button class="micro-btn" data-hint="${w.id}">💡 Extra Clue (−25)</button></div>`;
+      item.addEventListener('click', e => { if (e.target.dataset.hint) return; selectWord(w.id); });
+      item.querySelector('[data-hint]').addEventListener('click', e => { e.stopPropagation(); extraClueForWord(w); });
+      (w.dir==='across'?acrossEl:downEl).appendChild(item);
+    }
+  }
+  function renderConsole() {
+    const w = PUZZLE.words.find(x => x.id===activeWordId) || PUZZLE.words[0];
+    document.getElementById('consoleMeta').textContent = `${PUZZLE.name} · ${w.num} ${w.dir.toUpperCase()} · ${w.len} LETTERS`;
+    document.getElementById('consoleQuick').textContent = w.quick;
+    document.getElementById('consoleCryptic').textContent = clueMode==='quick' ? '' : `Cryptic: ${w.cryptic}`;
+  }
+  function renderAll(){ renderBoard(); renderClues(); renderConsole(); updateHud(); }
+
+  function clickCell(r,c) {
+    if (PUZZLE.grid[r][c] !== 2) return;
+    startTimer();
+    const matches = PUZZLE.words.filter(w => cellInWord(r,c,w));
+    const same = cursor.row===r && cursor.col===c;
+    if (same && matches.length>1){ const idx=matches.findIndex(w=>w.id===activeWordId); const next=matches[(idx+1)%matches.length]; activeWordId=next.id; activeDir=next.dir; }
+    else if (matches.length){ const pref=matches.find(w=>w.dir===activeDir)||matches[0]; activeWordId=pref.id; activeDir=pref.dir; }
+    cursor = {row:r,col:c}; focusCatcher(); renderAll();
+  }
+  function selectWord(id){
+    const w = PUZZLE.words.find(x=>x.id===id); if (!w) return;
+    startTimer(); activeWordId=w.id; activeDir=w.dir;
+    const cells=getCells(w); const firstEmpty=cells.find(c=>!userGrid[c.row][c.col])||cells[0];
+    cursor={row:firstEmpty.row,col:firstEmpty.col}; focusCatcher(); renderAll();
+  }
+  function focusCatcher(){ const el=document.getElementById('mobileCatcher'); if (el) el.focus({preventScroll:true}); }
+  function typeLetter(ch){
+    if (won) return; const {row,col}=cursor; if (PUZZLE.grid[row][col]!==2) return;
+    startTimer(); userGrid[row][col]=ch.toUpperCase(); delete hintMap[`${row},${col}`];
+    stepInWord(1); renderAll(); checkWin();
+  }
+  function backspace(){
+    if (won) return; const {row,col}=cursor; if (PUZZLE.grid[row][col]!==2) return;
+    if (userGrid[row][col]){ userGrid[row][col]=''; delete hintMap[`${row},${col}`]; }
+    else { stepInWord(-1); userGrid[cursor.row][cursor.col]=''; delete hintMap[`${cursor.row},${cursor.col}`]; }
+    renderAll();
+  }
+  function stepInWord(delta){
+    const w=PUZZLE.words.find(x=>x.id===activeWordId); if (!w) return;
+    const cells=getCells(w); const idx=cells.findIndex(c=>c.row===cursor.row&&c.col===cursor.col);
+    if (idx===-1) return; const nextIdx=idx+delta;
+    if (nextIdx>=0 && nextIdx<cells.length) cursor={row:cells[nextIdx].row,col:cells[nextIdx].col};
+    else if (delta>0){ const pos=PUZZLE.words.findIndex(x=>x.id===activeWordId); selectWord(PUZZLE.words[(pos+1)%PUZZLE.words.length].id); }
+  }
+  function flipDirection(){
+    const matches=PUZZLE.words.filter(w=>cellInWord(cursor.row,cursor.col,w));
+    if (matches.length>1){ const idx=matches.findIndex(w=>w.id===activeWordId); const next=matches[(idx+1)%matches.length]; activeWordId=next.id; activeDir=next.dir; renderAll(); }
+  }
+  document.addEventListener('keydown', e => {
+    if (!document.getElementById('tab-game').classList.contains('active')) return;
+    if (e.target.tagName==='INPUT' && e.target.id!=='mobileCatcher') return;
+    if (/^[a-zA-Z]$/.test(e.key)){ e.preventDefault(); typeLetter(e.key); }
+    else if (e.key==='Backspace'){ e.preventDefault(); backspace(); }
+    else if (e.key==='Tab'||e.key===' '){ e.preventDefault(); flipDirection(); stepInWord(1); renderAll(); }
+    else if (e.key==='Enter'){ e.preventDefault(); stepInWord(1); renderAll(); }
+    else if (e.key.startsWith('Arrow')){
+      e.preventDefault(); let r=cursor.row,c=cursor.col; const N=PUZZLE.size;
+      if (e.key==='ArrowRight') c=Math.min(N-1,c+1); if (e.key==='ArrowLeft') c=Math.max(0,c-1);
+      if (e.key==='ArrowUp') r=Math.max(0,r-1); if (e.key==='ArrowDown') r=Math.min(N-1,r+1);
+      if (PUZZLE.grid[r][c]===2){ cursor={row:r,col:c}; const m=PUZZLE.words.find(w=>cellInWord(r,c,w)); if (m) activeWordId=m.id; renderAll(); }
+    }
+  });
+  document.getElementById('mobileCatcher').addEventListener('input', e => {
+    const val=e.target.value; if (val){ const ch=val.slice(-1); if (/[a-zA-Z]/.test(ch)) typeLetter(ch); e.target.value=''; }
+  });
+  function buildVirtualKeyboard(){
+    document.querySelectorAll('.vk-row[data-letters]').forEach(row => {
+      row.dataset.letters.split('').forEach(ch => {
+        const b=document.createElement('button'); b.className='vk-btn'; b.textContent=ch;
+        b.addEventListener('click', () => { typeLetter(ch); focusCatcher(); }); row.appendChild(b);
+      });
+    });
+    document.querySelectorAll('.vk-btn[data-vk]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act=btn.dataset.vk;
+        if (act==='BACKSPACE') backspace();
+        else if (act==='FLIP') flipDirection();
+        else if (act==='NEXT'){ stepInWord(1); renderAll(); }
+        focusCatcher();
+      });
+    });
+  }
+
+  function revealLetter(){
+    if (won) return; const {row,col}=cursor; if (PUZZLE.grid[row][col]!==2) return;
+    const exp=expectedLetter(row,col);
+    if (exp && userGrid[row][col]!==exp){ startTimer(); userGrid[row][col]=exp; hintMap[`${row},${col}`]=true; hintsUsed++; renderAll(); checkWin(); }
+  }
+  function revealWord(){
+    if (won) return; const w=PUZZLE.words.find(x=>x.id===activeWordId); if (!w) return;
+    startTimer(); let changed=false;
+    getCells(w).forEach((c,i)=>{ if (userGrid[c.row][c.col]!==w.ans[i]){ userGrid[c.row][c.col]=w.ans[i]; hintMap[`${c.row},${c.col}`]=true; changed=true; } });
+    if (changed){ hintsUsed++; renderAll(); checkWin(); }
+  }
+  function extraClueForWord(w){
+    if (won) return; selectWord(w.id); startTimer();
+    const cells=getCells(w); const unsolved=cells.filter((c,i)=>userGrid[c.row][c.col]!==w.ans[i]);
+    if (!unsolved.length) return;
+    const target=unsolved[0]; const idx=cells.findIndex(c=>c.row===target.row&&c.col===target.col);
+    userGrid[target.row][target.col]=w.ans[idx]; hintMap[`${target.row},${target.col}`]=true; hintsUsed++; renderAll(); checkWin();
+  }
+  function checkAnswers(){
+    let wrong=0; const N=PUZZLE.size;
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++)
+      if (PUZZLE.grid[r][c]===2 && userGrid[r][c]){ const exp=expectedLetter(r,c); if (exp && userGrid[r][c]!==exp) wrong++; }
+    alert(wrong===0 ? '✅ All entered letters are correct!' : `⚠️ ${wrong} incorrect letter(s).`);
+  }
+  function startTimer(){ if (running||won) return; running=true; timerId=setInterval(()=>{seconds++; updateHud();},1000); }
+  function computeScore(){
+    let s=1000 - hintsUsed*25 - dictLookups*15;
+    if (seconds>180) s-=Math.floor((seconds-180)/5);
+    if (won && hintsUsed===0 && dictLookups===0) s+=100;
+    return Math.max(0,s);
+  }
+  function rankFromScore(score){
+    if (score>=921) return 'Grandmaster'; if (score>=801) return 'Cryptic Adept';
+    if (score>=651) return 'Wordsmith'; if (score>=401) return 'Apprentice'; return 'Novice';
+  }
+  function updateHud(){
+    const m=String(Math.floor(seconds/60)).padStart(2,'0'), s=String(seconds%60).padStart(2,'0');
+    document.getElementById('hudTime').textContent=`${m}:${s}`;
+    document.getElementById('hudHints').textContent=hintsUsed;
+    document.getElementById('hudDict').textContent=dictLookups;
+    const solved=PUZZLE.words.filter(isWordSolved).length;
+    document.getElementById('hudSolved').textContent=`${solved} / ${PUZZLE.words.length}`;
+    const score=computeScore(); document.getElementById('hudScore').textContent=score;
+    document.getElementById('hudRank').textContent=won?rankFromScore(score):'Novice Track';
+  }
+  function checkWin(){
+    const solved=PUZZLE.words.filter(isWordSolved).length;
+    if (solved===PUZZLE.words.length && !won){
+      won=true; solvedPuzzles.add(PUZZLE.id); solvedDays[PUZZLE.id]=true;
+      localStorage.setItem('solvedDays', JSON.stringify(solvedDays));
+      renderPuzzleStrip(); clearInterval(timerId); updateHud();
+      const score=computeScore();
+      document.getElementById('winTime').textContent=document.getElementById('hudTime').textContent;
+      document.getElementById('winScore').textContent=score;
+      document.getElementById('winHints').textContent=hintsUsed;
+      document.getElementById('winRank').textContent=rankFromScore(score);
+      document.getElementById('winSubtitle').textContent=`${PUZZLE.name} (${PUZZLE.badge}) completed!`;
+      const player = getPlayer() || {name:'Anonymous', city:''};
+      const rec = {
+        name: player.name, city: player.city,
+        date: new Date().toISOString().slice(0,10),
+        puzzleId: PUZZLE.id, puzzleName: PUZZLE.name,
+        timeSec: seconds, hints: hintsUsed, dict: dictLookups,
+        revealed: Object.keys(hintMap).length,
+        solved: solved, totalWords: PUZZLE.words.length,
+        score: score, completed: true
+      };
+      logs.push(rec);
+      try { localStorage.setItem('lexLogs', JSON.stringify(logs)); } catch(e){}
+      renderLeaderboard();
+      document.getElementById('winModal').classList.add('open');
+    }
+  }
+
+  const DICT_DB = [
+    {word:'SPACE',pos:'noun',def:'A continuous area or expanse which is free or unoccupied.',syns:['room','area','expanse'],tip:'Anagram of PACES.'},
+    {word:'LOGIC',pos:'noun',def:'Reasoning conducted according to strict principles.',syns:['reasoning','sense','rationale'],tip:'Anagram of I CLOG.'},
+    {word:'DARED',pos:'verb',def:'Had the courage to do something.',syns:['ventured','challenged','risked'],tip:'Past tense ends in ED.'},
+    {word:'SOLID',pos:'adj',def:'Firm and stable in shape; not liquid or gas.',syns:['firm','hard','dense'],tip:'Opposite of fluid.'},
+    {word:'ANGER',pos:'noun',def:'A strong feeling of annoyance or hostility.',syns:['rage','fury','ire'],tip:'Anagram of RANGE.'},
+    {word:'MASTER',pos:'noun',def:'A skilled expert in a subject or craft.',syns:['expert','adept','virtuoso'],tip:'Anagram of STREAM.'},
+    {word:'NOTION',pos:'noun',def:'A conception of or belief about something.',syns:['idea','belief','concept'],tip:'NO + TION.'},
+    {word:'REVEAL',pos:'verb',def:'Make previously unseen information visible.',syns:['uncover','expose','disclose'],tip:'RE + VEAL or hidden in "real".'},
+    {word:'SOLVER',pos:'noun',def:'A person who finds answers to puzzles.',syns:['enthusiast','puzzler'],tip:'SOLVE + R.'},
+    {word:'CROSSWORD',pos:'noun',def:'A grid word puzzle with intersecting clues.',syns:['puzzle','word game'],tip:'CROSS + WORD.'},
+    {word:'BRIDGE',pos:'noun',def:'A structure carrying a pathway across an obstacle.',syns:['span','viaduct'],tip:'Also a card game.'},
+    {word:'EXPERT',pos:'noun',def:'A person who is very knowledgeable or skilful.',syns:['master','adept','authority'],tip:'Anagram of PRETEX.'},
+    {word:'CABLE',pos:'noun',def:'A thick rope of wire or fibre.',syns:['wire','rope','lead'],tip:'C + ABLE.'},
+    {word:'WREST',pos:'verb',def:'Pull or take something away by force.',syns:['wrench','snatch','seize'],tip:'W + REST.'},
+    {word:'EDUCATION',pos:'noun',def:'The process of receiving or giving systematic instruction.',syns:['learning','schooling','study'],tip:'Anagram of AUCTIONED.'},
+    {word:'ACTORS',pos:'noun',def:'People who perform in plays or films.',syns:['performers','cast','players'],tip:'Plural ends in S.'},
+    {word:'ELEVEN',pos:'noun',def:'The number 11; a team of eleven players.',syns:['xi','team'],tip:'Number after ten.'},
+    {word:'EVADE',pos:'verb',def:'Escape or avoid cleverly.',syns:['dodge','elude','avoid'],tip:'E + VADE.'},
+    {word:'UNTIE',pos:'verb',def:'Loosen a knot or fastening.',syns:['loosen','release','undo'],tip:'UN + TIE.'},
+    {word:'AERIE',pos:'noun',def:'A high nest of an eagle or bird of prey.',syns:['nest','eyrie','perch'],tip:'Variant of EYRIE.'}
+  ];
+  function renderDict(query=''){
+    const grid=document.getElementById('dictGrid'); grid.innerHTML='';
+    const q=query.trim().toUpperCase();
+    let list=[];
+    if (!q) list=DICT_DB.slice(0,14);
+    else {
+      const isPattern=q.includes('?')||q.includes('_');
+      const rx=isPattern?new RegExp('^'+q.replace(/[?_]/g,'.')+'$'):null;
+      list=DICT_DB.filter(e=>{
+        if (rx) return rx.test(e.word);
+        return e.word.includes(q)||e.def.toUpperCase().includes(q)||e.syns.some(s=>s.toUpperCase().includes(q))||e.tip.toUpperCase().includes(q);
+      });
+    }
+    if (!list.length){ grid.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>No match</h3><p>Try another word or wildcard like <code>M?STER</code>.</p></div>`; return; }
+    list.forEach(e=>{
+      const d=document.createElement('div'); d.className='dict-card';
+      d.innerHTML=`<h4>${e.word} <span class="dict-pos">${e.pos}</span></h4><div class="dict-def">${e.def}</div><div class="dict-syn"><strong>Synonyms:</strong> ${e.syns.join(', ')}</div><div class="dict-tip"><strong>Cryptic Tip:</strong> ${e.tip}</div>`;
+      grid.appendChild(d);
+    });
+  }
+  function renderLeaderboard(){
+    const yKey=new Date(Date.now()-86400000).toISOString().slice(0,10);
+    const yRecs=logs.filter(r=>r.date===yKey).sort((a,b)=>b.score-a.score);
+    const wb=document.getElementById('winnerBanner');
+    if (wb){
+      if (yRecs.length){ const w=yRecs[0]; wb.innerHTML=`👑 <strong>Yesterday's Winner (${yKey}):</strong> ${w.name} · ${w.timeSec}s · Score ${w.score}`; }
+      else wb.innerHTML=`👑 Yesterday's winner (${yKey}) will appear once attempts are synced.`;
+    }
+    const tb=document.getElementById('lbBody'); if (!tb) return;
+    tb.innerHTML='';
+    [...logs].sort((a,b)=>b.score-a.score).slice(0,20).forEach((r,i)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>#${i+1}</td><td>${r.name}</td><td>${r.date}</td><td>${r.timeSec}s</td><td>${r.hints}</td><td>${r.score}</td><td>${r.completed?'Solved':'Attempted'}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+  function switchTab(id){
+    document.querySelectorAll('.nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${id}`));
+    if (id==='dictionary'){ if (!won){ dictLookups++; updateHud(); } renderDict(document.getElementById('dictQuery').value); }
+    else if (id==='game'){ focusCatcher(); }
+    else if (id==='board'){ renderLeaderboard(); }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    // --- REGISTRATION GATE (4 fields) ---
+    const regModal = document.getElementById('registerModal');
+    const regSubmitBtn = document.getElementById('regSubmitBtn');
+    const regError = document.getElementById('regError');
+
+    function validateReg(){
+      const name=document.getElementById('regName').value.trim();
+      const city=document.getElementById('regCity').value.trim();
+      const mobile=document.getElementById('regMobile').value.trim();
+      const email=document.getElementById('regEmail').value.trim();
+      if (!name) return {ok:false, msg:'Please enter your Full Name.'};
+      if (!city) return {ok:false, msg:'Please enter your City.'};
+      if (!/^\d{10}$/.test(mobile)) return {ok:false, msg:'Mobile must be exactly 10 digits.'};
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok:false, msg:'Please enter a valid Email address.'};
+      return {ok:true, player:{name, city, mobile, email}};
+    }
+
+    if (isRegistered()){
+      regModal.classList.remove('open');
+      const pl=getPlayer();
+      const bs=document.querySelector('.brand-text p');
+      if (bs) bs.textContent=`Playing as ${pl.name} (${pl.city})`;
+    } else {
+      regModal.classList.add('open');
+    }
+
+    regSubmitBtn.addEventListener('click', () => {
+      regError.textContent='';
+      const v=validateReg();
+      if (!v.ok){ regError.textContent=v.msg; return; }
+      localStorage.setItem(REG_KEY, JSON.stringify(v.player));
+      regModal.classList.remove('open');
+      sendRegistrationToSheet(v.player);
+      const bs=document.querySelector('.brand-text p');
+      if (bs) bs.textContent=`Playing as ${v.player.name} (${v.player.city})`;
+      alert('✅ Registered! You can now play.');
+    });
+
+    buildVirtualKeyboard();
+    loadPuzzle(0);
+    renderDict('');
+    renderLeaderboard();
+
+    document.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+    document.querySelectorAll('#clueModeToggle .seg-btn').forEach(b=>{
+      b.addEventListener('click',()=>{
+        document.querySelectorAll('#clueModeToggle .seg-btn').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active'); clueMode=b.dataset.mode; renderClues(); renderConsole();
+      });
+    });
+    document.getElementById('vkToggle').addEventListener('click',()=>document.getElementById('vkeyboard').classList.toggle('open'));
+    document.getElementById('btnFlip').addEventListener('click',()=>{flipDirection();renderAll();});
+    document.getElementById('btnRevealLetter').addEventListener('click',revealLetter);
+    document.getElementById('btnRevealWord').addEventListener('click',revealWord);
+    document.getElementById('btnExtraClue').addEventListener('click',()=>{
+      const w=PUZZLE.words.find(x=>x.id===activeWordId)||PUZZLE.words[0]; extraClueForWord(w);
+    });
+    document.getElementById('btnCheck').addEventListener('click',checkAnswers);
+    document.getElementById('btnNextPuzzle').addEventListener('click',()=>loadPuzzle((activeIdx+1)%VERIFIED_PUZZLES.length));
+    document.getElementById('btnReset').addEventListener('click',()=>loadPuzzle(activeIdx));
+    document.getElementById('dictSearchBtn').addEventListener('click',()=>renderDict(document.getElementById('dictQuery').value));
+    document.getElementById('dictQuery').addEventListener('input',e=>renderDict(e.target.value));
+    document.getElementById('dictClearBtn').addEventListener('click',()=>{document.getElementById('dictQuery').value='';renderDict('');});
+    document.getElementById('winNext').addEventListener('click',()=>loadPuzzle((activeIdx+1)%VERIFIED_PUZZLES.length));
+    document.getElementById('winAgain').addEventListener('click',()=>loadPuzzle(activeIdx));
+    document.getElementById('winClose').addEventListener('click',()=>document.getElementById('winModal').classList.remove('open'));
+
+    // Admin
+    const adminPass=()=>localStorage.getItem('lexAdminPass')||'LEXICON-ADMIN-2026';
+    const openAdminLogin=()=>{
+      if (sessionStorage.getItem('lexAdmin')==='1'){ openAdminPanel(); return; }
+      document.getElementById('adminLoginModal').classList.add('open');
+      document.getElementById('adminPassInput').value=''; document.getElementById('adminPassInput').focus();
+    };
+    const openAdminPanel=()=>{
+      document.getElementById('adminLoginModal').classList.remove('open');
+      document.getElementById('adminPanelModal').classList.add('open');
+      if (localStorage.getItem('sheetUrl')) document.getElementById('sheetUrl').value=localStorage.getItem('sheetUrl');
+    };
+    document.getElementById('adminLockBtn').addEventListener('click',openAdminLogin);
+    if (new URLSearchParams(location.search).get('admin')==='1') openAdminLogin();
+    document.getElementById('adminLoginCancel').addEventListener('click',()=>document.getElementById('adminLoginModal').classList.remove('open'));
+    document.getElementById('adminLoginBtn').addEventListener('click',()=>{
+      if (document.getElementById('adminPassInput').value===adminPass()){ sessionStorage.setItem('lexAdmin','1'); openAdminPanel(); }
+      else alert('❌ Incorrect passcode.');
+    });
+    document.getElementById('saveUrl').addEventListener('click',()=>{localStorage.setItem('sheetUrl',document.getElementById('sheetUrl').value.trim());alert('✅ Saved.');});
+    document.getElementById('syncLastBtn').addEventListener('click',()=>{
+      const url=localStorage.getItem('sheetUrl'); if (!url) return alert('Save URL first.');
+      const last=logs[logs.length-1]; if (!last) return alert('No attempt yet.');
+      fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'attempt',token:SHEET_TOKEN,...last})});
+      alert('☁️ Synced.');
+    });
+    document.getElementById('syncAllBtn').addEventListener('click',()=>{
+      const url=localStorage.getItem('sheetUrl'); if (!url) return alert('Save URL first.');
+      if (!logs.length) return alert('No attempts yet.');
+      for (const rec of logs) fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'attempt',token:SHEET_TOKEN,...rec})});
+      alert('☁️ Synced '+logs.length+' attempt(s).');
+    });
+    document.getElementById('adminCsvBtn').addEventListener('click',()=>{
+      const rows=[['Name','City','Date','PuzzleID','PuzzleName','TimeSec','Hints','Dict','Revealed','Solved','TotalWords','Score','Completed'],
+        ...logs.map(r=>[r.name,r.city,r.date,r.puzzleId,r.puzzleName,r.timeSec,r.hints,r.dict,r.revealed,r.solved,r.totalWords,r.score,r.completed])];
+      const blob=new Blob([rows.map(x=>x.join(',')).join('\n')],{type:'text/csv'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='lexicon_attempts_admin.csv'; a.click();
+    });
+    document.getElementById('csvBtn').addEventListener('click',()=>{
+      const rows=[['Name','City','Date','PuzzleID','PuzzleName','TimeSec','Hints','Dict','Revealed','Solved','TotalWords','Score','Completed'],
+        ...logs.map(r=>[r.name,r.city,r.date,r.puzzleId,r.puzzleName,r.timeSec,r.hints,r.dict,r.revealed,r.solved,r.totalWords,r.score,r.completed])];
+      const blob=new Blob([rows.map(x=>x.join(',')).join('\n')],{type:'text/csv'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='lexicon_attempts.csv'; a.click();
+    });
+    document.getElementById('closeAdminPanel').addEventListener('click',()=>document.getElementById('adminPanelModal').classList.remove('open'));
+  });
+</script>
+</body>
+</html>
