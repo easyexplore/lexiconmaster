@@ -1,0 +1,40 @@
+TAB,COLUMN,REQUIRED,DESCRIPTION
+Puzzle_Master,puzzle_id,YES,Stable unique ID such as QK-B-0001 or CR-A-0001
+Puzzle_Master,title,YES,Public puzzle title
+Puzzle_Master,format,YES,quick or cryptic
+Puzzle_Master,difficulty,YES,beginner intermediate or advanced
+Puzzle_Master,grid_size,YES,Square grid width and height
+Puzzle_Master,grid_json,YES,Grid structure with blocked cells
+Puzzle_Master,access_tier,YES,free or premium
+Puzzle_Master,publish_at,NO,Publication timestamp in Asia/Kolkata
+Puzzle_Master,status,YES,draft review scheduled published archived
+Puzzle_Clues,puzzle_id,YES,Foreign key to Puzzle_Master
+Puzzle_Clues,clue_id,YES,Stable clue identifier
+Puzzle_Clues,number,YES,Printed clue number
+Puzzle_Clues,direction,YES,across or down
+Puzzle_Clues,start_row,YES,Zero-based starting row
+Puzzle_Clues,start_col,YES,Zero-based starting column
+Puzzle_Clues,answer_length,YES,Expected answer length
+Puzzle_Clues,clue_text,YES,Player-facing clue only
+Puzzle_Clues,answer,YES,Editorial answer; never publish to public API
+Puzzle_Clues,explanation,NO,Editorial solution explanation
+Tutorials,lesson_id,YES,Stable lesson ID
+Tutorials,title,YES,Lesson title
+Tutorials,level,YES,beginner intermediate advanced
+Tutorials,topic,YES,Technique or topic
+Tutorials,body_markdown,YES,Lesson content
+Tutorials,exercise_json,NO,Practice questions and answer keys
+Tutorials,status,YES,draft published archived
+Dictionary,word,YES,Uppercase headword
+Dictionary,meaning,YES,Concise meaning
+Dictionary,synonyms,NO,Pipe-separated synonyms
+Dictionary,part_of_speech,NO,noun verb adjective etc
+Dictionary,letter_count,YES,Number of letters
+Dictionary,cryptic_indicators,NO,Related cryptic clue indicators
+Dictionary,source_license,YES,Dataset provenance and licence reference
+Schedule,puzzle_id,YES,Puzzle ID to publish
+Schedule,publish_at,YES,Asia/Kolkata timestamp
+Schedule,featured,NO,TRUE or FALSE
+Categories,category_id,YES,Stable category ID
+Categories,name,YES,Display name
+Categories,description,NO,Category description
