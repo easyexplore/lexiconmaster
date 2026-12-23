@@ -911,7 +911,7 @@
     document.getElementById('winAgain').addEventListener('click',()=>loadPuzzle(activeIdx));
     document.getElementById('winClose').addEventListener('click',()=>document.getElementById('winModal').classList.remove('open'));
 
-    // Admin (hidden by default; toggle 🔒 via triple-tap L)
+    // Admin (hidden by default; triple-tap L toggles 🔒)
     const adminPass=()=>localStorage.getItem('lexAdminPass')||'Jayas@Lexicon#2026';
     const openAdminLogin=()=>{
       if(sessionStorage.getItem('lexAdmin')==='1'){openAdminPanel();return;}
