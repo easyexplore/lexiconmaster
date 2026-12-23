@@ -135,7 +135,7 @@
       </div>
       <button class="btn" id="vkToggle">⌨️ On-Screen Keys</button>
       <button class="btn" id="logoutBtn" style="display:none;">🚪 Logout</button>
-      <button class="admin-lock" id="adminLockBtn" title="Admin Panel" style="display:none;">🔒</button>
+     <button class="admin-lock" id="adminLockBtn" title="Admin Panel" style="display:none;">🔒</button>
     </div>
   </header>
 
@@ -366,26 +366,38 @@
   }
   async function fetchSheetWinner() {
   const url = getSheetUrl();
-  if (!url || url.includes('PASTE_YOUR_EXEC_URL_HERE')) return null;
+  // Stop if URL missing or still a placeholder (no line breaks inside quotes!)
+  if (!url || url === 'PASTE_YOUR_EXEC_URL_HERE') return null;
+
   try {
-    const res = await fetch(url);
+    const res = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
     const data = await res.json();
     if (!data || !data.rows || data.rows.length < 2) return null;
-    const rows = data.rows.slice(1); // skip header
+
+    const rows = data.rows.slice(1); // skip header row
     const y = new Date(Date.now() - 86400000).toISOString().slice(0,10);
-    // Columns: 0 Timestamp, 1 Name, 2 City, 3 Date, 4 PuzzleID, 5 PuzzleName,
-    // 6 TimeSec, 7 Hints, 8 Dict, 9 Revealed, 10 Solved, 11 TotalWords, 12 Score, 13 Completed
+
+    // Columns: 0 Timestamp, 1 PlayerName, 2 City, 3 Date, 4 PuzzleID, 5 PuzzleName,
+    // 6 TimeSec, 7 HintsUsed, 8 DictLookups, 9 RevealedCount, 10 WordsSolved,
+    // 11 TotalWords, 12 Score, 13 Completed
     const matches = rows.filter(r =>
       String(r[3]).slice(0,10) === y &&
       String(r[13]).toUpperCase() === 'TRUE'
     ).sort((a,b) =>
-      (Number(b[12]) - Number(a[12])) ||
-      (Number(a[6]) - Number(b[6])) ||
-      (Number(a[7]) - Number(b[7]))
+      (Number(b[12]) - Number(a[12])) ||  // higher Score
+      (Number(a[6])  - Number(b[6]))  ||  // lower TimeSec
+      (Number(a[7])  - Number(b[7]))      // lower HintsUsed
     );
+
     if (!matches.length) return null;
     const w = matches[0];
-    return { name:w[1], city:w[2], score:Number(w[12]), timeSec:Number(w[6]), hints:Number(w[7]) };
+    return {
+      name: w[1],
+      city: w[2],
+      score: Number(w[12]),
+      timeSec: Number(w[6]),
+      hints: Number(w[7])
+    };
   } catch (err) {
     console.warn('fetchSheetWinner error:', err);
     return null;
@@ -412,7 +424,7 @@
   }
   function sendRegistrationToSheet(player) {
     const url = getSheetUrl();
-    if (!url || url.includes('PASTE_YOUR_EXEC_URL_HERE')) return console.warn('Sheet URL not configured.');
+    if (!url || url.includes('https://script.google.com/macros/s/AKfycbx9fdM3h81kIiz15kCvRn7NaN_XVk5G2-LISUwwZ9e4O46QtzQCv4ZkkRx0oRRZxn_Jbw/exec')) return console.warn('Sheet URL not configured.');
     fetch(url, {
       method: 'POST', mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain' },
@@ -746,7 +758,7 @@
       };
       logs.push(rec);try{localStorage.setItem('lexLogs',JSON.stringify(logs));}catch(e){}
       const _url=getSheetUrl();
-      if(_url&&!_url.includes('PASTE_YOUR_EXEC_URL_HERE')){
+      if(_url&&!_url.includes('https://script.google.com/macros/s/AKfycbx9fdM3h81kIiz15kCvRn7NaN_XVk5G2-LISUwwZ9e4O46QtzQCv4ZkkRx0oRRZxn_Jbw/exec')){
         fetch(_url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'attempt',token:SHEET_TOKEN,...rec})});
       }
       renderLeaderboard();
@@ -797,7 +809,7 @@
   }
 async function fetchSheetWinner() {
   const url = getSheetUrl();
-  if (!url || url.includes('PASTE_YOUR_EXEC_URL_HERE')) return null;
+  if (!url || url.includes('https://script.google.com/macros/s/AKfycbx9fdM3h81kIiz15kCvRn7NaN_XVk5G2-LISUwwZ9e4O46QtzQCv4ZkkRx0oRRZxn_Jbw/exec')) return null;
   try {
     const res = await fetch(url);
     const data = await res.json();
@@ -901,7 +913,7 @@ async function renderLeaderboard() {
       const email=document.getElementById('loginEmail').value.trim();
       if(!name||!email){loginError.textContent='Enter both Name and Email.';return;}
       const url=getSheetUrl();
-      if(url&&!url.includes('PASTE_YOUR_EXEC_URL_HERE')){
+      if(url&&!url.includes('https://script.google.com/macros/s/AKfycbx9fdM3h81kIiz15kCvRn7NaN_XVk5G2-LISUwwZ9e4O46QtzQCv4ZkkRx0oRRZxn_Jbw/exec')){
         fetch(url+'?name='+encodeURIComponent(name)+'&email='+encodeURIComponent(email))
           .then(r=>r.json())
           .then(data=>{
@@ -959,20 +971,67 @@ async function renderLeaderboard() {
       const url=getSheetUrl();
       if(url)document.getElementById('sheetUrl').value=url;
     };
-    const adminBtn=document.getElementById('adminLockBtn');
-    const showAdminBtn=()=>{adminBtn.style.display='inline-flex';};
+        // --- Admin (hidden by default, reveal via triple-tap L) ---
+    const adminPass = () => localStorage.getItem('lexAdminPass') || 'Jayas@Lexicon#2026';
 
-    if(sessionStorage.getItem('lexAdmin')==='1')showAdminBtn();
+    const openAdminLogin = () => {
+      if (sessionStorage.getItem('lexAdmin') === '1') { openAdminPanel(); return; }
+      document.getElementById('adminLoginModal').classList.add('open');
+      document.getElementById('adminPassInput').value = '';
+      document.getElementById('adminPassInput').focus();
+    };
 
-    let brandClicks=0,brandTimer=null;
-    const brandMarkEl=document.querySelector('.brand-mark');
-    if(brandMarkEl){
-      brandMarkEl.addEventListener('click',()=>{
-        brandClicks++;clearTimeout(brandTimer);
-        if(brandClicks>=3){showAdminBtn();brandClicks=0;}
-        else brandTimer=setTimeout(()=>{brandClicks=0;},600);
+    const openAdminPanel = () => {
+      document.getElementById('adminLoginModal').classList.remove('open');
+      document.getElementById('adminPanelModal').classList.add('open');
+      const url = getSheetUrl();
+      if (url) document.getElementById('sheetUrl').value = url;
+    };
+
+    const adminBtn = document.getElementById('adminLockBtn');
+    const showAdminBtn = () => { adminBtn.style.display = 'inline-flex'; };
+    const hideAdminBtn = () => { adminBtn.style.display = 'none'; };
+
+    if (sessionStorage.getItem('lexAdmin') === '1') showAdminBtn();
+
+    // Triple-tap L brand mark -> toggle 🔒 (1 tap while visible -> hide)
+    let brandClicks = 0, brandTimer = null;
+    const brandMarkEl = document.querySelector('.brand-mark');
+    if (brandMarkEl) {
+      brandMarkEl.addEventListener('click', () => {
+        const visible = adminBtn.style.display !== 'none' && adminBtn.style.display !== '';
+
+        if (visible) {
+          hideAdminBtn();
+          brandClicks = 0;
+          clearTimeout(brandTimer);
+          return;
+        }
+
+        brandClicks++;
+        clearTimeout(brandTimer);
+        if (brandClicks >= 3) {
+          showAdminBtn();
+          brandClicks = 0;
+        } else {
+          brandTimer = setTimeout(() => { brandClicks = 0; }, 600);
+        }
       });
     }
+
+    adminBtn.addEventListener('click', openAdminLogin);
+    document.getElementById('adminLoginCancel').addEventListener('click', () =>
+      document.getElementById('adminLoginModal').classList.remove('open')
+    );
+    document.getElementById('adminLoginBtn').addEventListener('click', () => {
+      if (document.getElementById('adminPassInput').value === adminPass()) {
+        sessionStorage.setItem('lexAdmin', '1');
+        showAdminBtn();
+        openAdminPanel();
+      } else {
+        alert('❌ Incorrect passcode.');
+      }
+    });
 
     adminBtn.addEventListener('click',openAdminLogin);
     document.getElementById('adminLoginCancel').addEventListener('click',()=>document.getElementById('adminLoginModal').classList.remove('open'));
